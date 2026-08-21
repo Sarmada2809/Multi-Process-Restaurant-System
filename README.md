@@ -1,197 +1,176 @@
 # Multi-Process Restaurant System
 
-A multi-process restaurant simulation implemented in **C** using **System V shared memory, semaphores, and process synchronization**. The system models concurrent interactions between customers, waiters, and cooks while managing tables, orders, food preparation, and delivery.
+A multi-process restaurant simulation implemented in C using System V shared memory and semaphores. The project models concurrent interactions between customers, waiters, and cooks while managing tables, order queues, food preparation, and delivery.
 
 ## Overview
 
-The simulation represents a dine-in restaurant operating from **11:00 AM to 3:00 PM**. Customer processes arrive according to the data in `customers.txt`, occupy available tables, and place orders through one of five waiters.
+The simulation represents a dine-in restaurant operating from 11:00 AM to 3:00 PM. Customer processes arrive based on the schedule in `customers.txt`, occupy available tables, place orders through waiters, and receive food prepared by cooks.
 
-Waiters process customer orders and forward them to the cook queue. Two independent cook processes prepare the food and notify the appropriate waiter when an order is ready. The waiter then serves the food to the corresponding customer.
+Shared memory maintains the restaurant state, while System V semaphores coordinate concurrent processes and protect shared resources.
 
-The simulation uses shared memory for maintaining common restaurant state and System V semaphores to synchronize access between concurrent processes.
+## Features
+
+- 200 customer processes generated from input data
+- 5 waiter processes handling customer requests
+- 2 cook processes preparing orders concurrently
+- Shared-memory queues for waiter and cook communication
+- Semaphore-based synchronization and mutual exclusion
+- Circular queues for efficient order handling
+- Dynamic table allocation and release
+- Customer arrival, ordering, food preparation, delivery, and departure workflow
+- Automatic cleanup of shared memory and semaphore resources
+
+## Technologies
+
+- C
+- System V Shared Memory
+- System V Semaphores
+- Process Management using `fork()` and `waitpid()`
+- Make and GCC
 
 ## System Architecture
 
 ```text
-                    ┌──────────────┐
-                    │   Customers  │
-                    │ 200 Processes│
-                    └──────┬───────┘
-                           │
-                           ▼
-                 ┌──────────────────┐
-                 │  Waiter Queues   │
-                 │ U V W X Y        │
-                 └────────┬─────────┘
-                          │
-                          ▼
-                 ┌──────────────────┐
-                 │    Cook Queue    │
-                 └────────┬─────────┘
-                          │
-                    ┌─────┴─────┐
-                    ▼           ▼
-               ┌─────────┐ ┌─────────┐
-               │ Cook C  │ │ Cook D  │
-               └────┬────┘ └────┬────┘
-                    │           │
-                    └─────┬─────┘
-                          ▼
-                    Food Delivery
+              200 Customer Processes
+                       |
+                       v
+             +---------------------+
+             |   Waiter Queues     |
+             |  U  V  W  X  Y      |
+             +----------+----------+
+                        |
+                        v
+                 +-------------+
+                 |  Cook Queue |
+                 +------+------+
+                        |
+                 +------+------+
+                 |             |
+                 v             v
+             +--------+    +--------+
+             | Cook C |    | Cook D |
+             +----+---+    +----+---+
+                  |             |
+                  +------+------+
+                         |
+                         v
+                  Food Delivered
 ```
-
-## Key Features
-
-* **Multi-process architecture** using `fork()`
-* **200 customer processes** generated from `customers.txt`
-* **5 waiter processes**: U, V, W, X, and Y
-* **2 cook processes**: C and D
-* Shared memory for maintaining restaurant state and queues
-* System V semaphores for process synchronization
-* Mutex-based protection of shared resources
-* Circular queues for waiter and cook order management
-* Dynamic table allocation and release
-* Simulated customer arrival and dining times
-* Order placement, preparation, and food delivery workflow
-* Automatic cleanup of shared memory and semaphore resources
-
-## Technologies
-
-* **Language:** C
-* **Inter-Process Communication:** System V Shared Memory
-* **Synchronization:** System V Semaphores
-* **Process Management:** Unix/Linux `fork()` and `waitpid()`
-* **Build Tool:** Make
-* **Compiler:** GCC
 
 ## Project Structure
 
-| File             | Description                                                      |
-| ---------------- | ---------------------------------------------------------------- |
-| `cook.c`         | Creates and manages the two cook processes                       |
-| `waiter.c`       | Creates and manages the five waiter processes                    |
-| `customer.c`     | Creates customer processes and handles customer workflow         |
-| `gencustomers.c` | Generates customer arrival and order data                        |
-| `customers.txt`  | Input data containing customer ID, arrival time, and order count |
-| `makefile`       | Compilation, data generation, and cleanup commands               |
+| File | Description |
+|------|-------------|
+| `cook.c` | Creates and manages the two cook processes |
+| `waiter.c` | Creates and manages the five waiter processes |
+| `customer.c` | Creates customer processes and handles customer workflow |
+| `gencustomers.c` | Generates customer arrival and order data |
+| `customers.txt` | Contains customer ID, arrival time, and order count |
+| `makefile` | Compilation, data generation, and cleanup commands |
 
 ## How It Works
 
 ### 1. Restaurant Initialization
 
-The restaurant creates a shared-memory segment and initializes the required System V semaphores. The initial state includes **10 available tables**, five waiter queues, and a shared cook queue.
+The cook process initializes the shared-memory segment and System V semaphores. Shared memory maintains simulation time, available tables, waiter queues, the cook queue, and pending orders.
 
 ### 2. Customer Arrival
 
 Customer information is read from `customers.txt`. A separate process is created for each customer using `fork()`.
 
-Each customer checks whether the restaurant is still open and whether a table is available. If a table is available, the customer is assigned to a waiter using round-robin allocation.
+Each customer checks whether the restaurant is open and whether a table is available. Customers are assigned to waiters using round-robin allocation.
 
 ### 3. Order Processing
 
-The assigned waiter receives the customer's order through a shared queue, places the order into the cook queue, and signals an available cook.
+The assigned waiter receives the customer's order through a shared queue, processes it, and places the order into the shared cook queue.
 
 ### 4. Food Preparation
 
-One of the two cook processes retrieves the order and prepares the food. Preparation time is simulated based on the number of people in the order.
+One of the two cook processes retrieves the order and prepares the food. Preparation time is simulated based on the order size.
 
 ### 5. Food Delivery
 
-After preparation, the cook signals the appropriate waiter. The waiter serves the food and signals the corresponding customer.
+Once the food is prepared, the cook signals the appropriate waiter. The waiter serves the food and notifies the corresponding customer.
 
 ### 6. Customer Departure
 
-After eating, the customer releases the table, making it available for another customer.
+After eating, the customer leaves and releases the occupied table for future customers.
 
-## Building and Running
+## Build and Run
 
 ### Compile the Project
 
-Run:
+    make
 
-```bash
-make
-```
+This creates the following executables:
 
-This builds:
-
-```text
-cook
-waiter
-customer
-```
+    cook
+    waiter
+    customer
 
 ### Generate Customer Data
 
-To regenerate `customers.txt`:
+To generate or regenerate `customers.txt`:
 
-```bash
-make db
-```
+    make db
 
-This compiles `gencustomers.c` and generates customer data.
+This compiles `gencustomers.c` and generates the customer input data.
 
 ### Run the Simulation
 
-Start the restaurant components in separate terminals:
+Open three separate terminals in the project directory.
 
-```bash
-./cook
-```
+**Terminal 1 — Cook**
 
-```bash
-./waiter
-```
+    ./cook
 
-```bash
-./customer
-```
+**Terminal 2 — Waiter**
 
-The processes communicate through the shared memory and semaphore resources created by the restaurant system.
+    ./waiter
 
-### Clean Compiled Files
+**Terminal 3 — Customer**
 
-Run:
+    ./customer
 
-```bash
-make clean
-```
+The three components communicate using System V shared memory and semaphores.
 
-This removes the generated executables.
+### Clean Executables
+
+    make clean
 
 ## Synchronization
 
-The project uses a shared mutex semaphore to protect critical sections involving shared restaurant state. Additional semaphores coordinate communication between cooks, waiters, and individual customers.
+The system uses a shared mutex semaphore to protect critical sections involving shared restaurant state. Dedicated semaphores coordinate communication between cooks, waiters, and individual customers.
 
-Shared memory stores information such as:
+Shared memory stores:
 
-* Simulation time
-* Available tables
-* Waiter assignment
-* Pending orders
-* Waiter queues
-* Cook queue
-* Food-ready status
+- Simulation time
+- Available tables
+- Waiter assignments
+- Pending orders
+- Waiter queues
+- Cook queue
+- Food-ready status
 
-This allows multiple independent processes to safely coordinate without relying on threads or network communication.
+This enables multiple independent processes to safely coordinate access to shared resources.
 
 ## Learning Outcomes
 
 This project demonstrates practical concepts in:
 
-* Operating Systems
-* Process creation and management
-* Inter-Process Communication
-* Shared memory
-* Semaphores and mutual exclusion
-* Producer-consumer synchronization
-* Concurrent queue management
-* Race-condition prevention
-* Unix/Linux system programming
+- Process creation and management
+- Inter-Process Communication (IPC)
+- System V Shared Memory
+- System V Semaphores
+- Mutual exclusion
+- Producer-consumer coordination
+- Concurrent queue management
+- Race-condition prevention
+- Unix/Linux system programming
 
 ## Author
 
 **Sarmada Alla**
 
-Computer Science & Engineering
+Computer Science & Engineering  
 IIT Kharagpur
